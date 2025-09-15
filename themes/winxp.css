@@ -1,0 +1,4 @@
+/* WinXP theme overrides */
+body.theme-winxp .titlebar{background:#0a246a;color:#fff}
+body.theme-winxp .taskbar{background:#245edb;color:#fff}
+body.theme-winxp .start-menu{background:#ece9d8}

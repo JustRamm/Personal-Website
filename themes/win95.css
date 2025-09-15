@@ -1,0 +1,4 @@
+/* Win95 theme overrides */
+body.theme-win95 .titlebar{background:#000080;color:#fff}
+body.theme-win95 .taskbar{background:#c0c0c0;color:#000}
+body.theme-win95 .start-menu{background:#c0c0c0}

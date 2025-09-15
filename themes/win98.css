@@ -1,0 +1,4 @@
+/* Win98 theme overrides */
+body.theme-win98 .titlebar{background:#0066cc;color:#fff}
+body.theme-win98 .taskbar{background:#d4d0c8;color:#000}
+body.theme-win98 .start-menu{background:#d4d0c8}

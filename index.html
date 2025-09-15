@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Retro OS Portfolio — Abiram</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body class="theme-win95">
+
+  <!-- BOOT SCREEN (Windows 95 style) -->
+  <div id="boot-screen" class="boot-screen">
+    <div class="boot95">
+      <div class="boot95-logo">Microsoft<span class="tm">®</span> Windows <span class="ver">95</span></div>
+      <div class="boot95-bar"><div class="seg s1"></div><div class="seg s2"></div><div class="seg s3"></div></div>
+      <div class="boot95-copy">Starting... Abiram Edition</div>
+    </div>
+  </div>
+
+  <!-- DESKTOP -->
+  <div id="desktop" class="desktop" hidden>
+    <!-- icons (draggable) -->
+    <div class="icon" data-id="mycomputer" data-action="openMyComputer" draggable="true" title="My Computer">
+      <img src="assets/icons/mycomputer.png" alt="">
+      <span>My Computer</span>
+    </div>
+
+    <div class="icon" data-id="myapps" data-action="openMyApps" draggable="true" title="My Apps">
+      <img src="assets/icons/myapps.png" alt="">
+      <span>My Apps</span>
+    </div>
+
+    <div class="icon" data-id="photos" data-action="openPhotos" draggable="true" title="Photos">
+      <img src="assets/icons/photos.png" alt="">
+      <span>Photos</span>
+    </div>
+
+    <div class="icon" data-id="videos" data-action="openVideos" draggable="true" title="Videos">
+      <img src="assets/icons/videos.png" alt="">
+      <span>Videos</span>
+    </div>
+
+    <div class="icon" data-id="recycle" data-action="openRecycleBin" draggable="true" title="Recycle Bin">
+      <img src="assets/icons/recycle.png" alt="">
+      <span>Recycle Bin</span>
+    </div>
+
+    <div class="icon" data-id="notepad" data-action="openNotepad" draggable="true" title="Notepad.txt">
+      <img src="assets/icons/notepad.png" alt="">
+      <span>Notepad.txt</span>
+    </div>
+
+    <div class="icon" data-id="readme" data-action="openReadme" draggable="true" title="ReadMe.txt">
+      <img src="assets/icons/readme.png" alt="">
+      <span>ReadMe.txt</span>
+    </div>
+
+    <div class="icon" data-id="paint" data-action="openPaintApp" draggable="true" title="Paint">
+      <img src="assets/icons/paint.png" alt="">
+      <span>Paint</span>
+    </div>
+
+    <div class="icon" data-id="calc" data-action="openCalculator" draggable="true" title="Calculator">
+      <img src="assets/icons/calculator.png" alt="">
+      <span>Calculator</span>
+    </div>
+
+    <div class="icon" data-id="minesweeper" data-action="openMinesweeper" draggable="true" title="Minesweeper">
+      <img src="assets/icons/minesweeper.png" alt="">
+      <span>Minesweeper</span>
+    </div>
+  </div>
+
+  <!-- RIGHT-CLICK CONTEXT MENU (desktop) -->
+  <ul id="desktop-context" class="context-menu" hidden>
+    <li onclick="refreshDesktop()">Refresh</li>
+    <li onclick="openControlPanel()">Control Panel</li>
+    <li onclick="cycleTheme()">Cycle Theme</li>
+    <li onclick="openWallpaperPicker()">Change Wallpaper</li>
+  </ul>
+
+  <!-- TASKBAR -->
+  <div id="taskbar" class="taskbar" hidden>
+    <button id="start-btn" class="start-btn">Start ▾</button>
+    <div id="task-list" class="task-list" aria-live="polite"></div>
+    <div class="task-right">
+      <div id="player-controls" class="player-controls">
+        <button onclick="musicPrev()" title="Prev">⏮</button>
+        <button id="player-play" onclick="musicToggle()" title="Play/Pause">▶</button>
+        <button onclick="musicNext()" title="Next">⏭</button>
+      </div>
+      <div class="tray">
+        <span class="tray-icon" title="Volume">🔊</span>
+        <span class="tray-icon" title="Network">📶</span>
+      </div>
+      <div id="clock" class="clock" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- START MENU -->
+  <div id="start-menu" class="start-menu" hidden>
+    <ul>
+      <li class="has-sub">Programs ▸
+        <ul>
+          <li onclick="openNotepad()">Notepad</li>
+          <li onclick="openPhotos()">Photos</li>
+          <li onclick="openVideos()">Videos</li>
+          <li onclick="openPaintApp()">Paint</li>
+          <li onclick="openCalculator()">Calculator</li>
+          <li onclick="openMinesweeper()">Minesweeper</li>
+          <li onclick="openMyApps()">My Apps</li>
+        </ul>
+      </li>
+      <li class="has-sub">Documents ▸
+        <ul>
+          <li onclick="openReadme()">ReadMe.txt</li>
+          <li class="has-sub">Recent ▸
+            <ul id="recent-docs"></ul>
+          </li>
+        </ul>
+      </li>
+      <li class="has-sub">Settings ▸
+        <ul>
+          <li onclick="openControlPanel()">Control Panel</li>
+          <li onclick="openWallpaperPicker()">Change Wallpaper</li>
+        </ul>
+      </li>
+      <li onclick="openRunDialog()">Run...</li>
+      <li onclick="openShutdownPanel()">Turn Off Computer...</li>
+    </ul>
+  </div>
+
+  <!-- WINDOWS appended dynamically by script.js -->
+
+</body>
+</html>
