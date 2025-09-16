@@ -22,6 +22,13 @@ const DESKTOP_CTX = document.getElementById('desktop-context');
 const TASK_LIST = document.getElementById('task-list');
 const CLOCK = document.getElementById('clock');
 
+// Helpers placed early to avoid hoisting issues
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, function(s){
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'})[s];
+  });
+}
+
 const ICONS_ORDER_KEY = 'desktop-icons-order';
 const NOTEPAD_KEY = 'notepad-content';
 const RECYCLE_KEY = 'recycle-items';
@@ -46,7 +53,7 @@ function playSound(name){
     const src = SOUNDS[name];
     if(!src) return;
     const a = new Audio(src);
-    a.volume = 0.6;
+    a.volume = 0.8;
     a.play().catch(()=>{});
   }catch(e){}
 }
@@ -73,6 +80,17 @@ const CLICK_DELAY_MS = 0;
 document.addEventListener('DOMContentLoaded', () => {
   initBoot();
   attachDesktopIconEvents();
+  // Define attachGlobalEvents if missing
+  if(typeof attachGlobalEvents !== 'function'){
+    window.attachGlobalEvents = function(){
+      document.addEventListener('click', (e)=>{
+        if(!e.target.closest || !e.target.closest('.context-menu')) hideContextMenus();
+        if(!BOOT || BOOT.style.display==='none') playSound('click');
+      });
+      window.addEventListener('resize', ()=> hideContextMenus());
+      document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') hideContextMenus(); });
+    };
+  }
   attachGlobalEvents();
   initClock();
   loadThemeAndWallpaper();
@@ -120,25 +138,37 @@ function shutdown(){
    Desktop icons drag/drop
    ------------------------- */
 function attachDesktopIconEvents(){
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   // enable drag of each icon
   DESKTOP.querySelectorAll('.icon').forEach(icon=>{
-    // make draggable
-    icon.addEventListener('dragstart', iconDragStart);
-    icon.addEventListener('dragend', iconDragEnd);
-    // double click to open (desktop-like)
-    icon.addEventListener('dblclick', iconDblClick);
-    // single click also opens (requested behavior)
-    icon.addEventListener('click', iconSingleClick);
+    // Desktop drag only on non-touch devices
+    if(!isTouch){
+      icon.addEventListener('dragstart', iconDragStart);
+      icon.addEventListener('dragend', iconDragEnd);
+      icon.addEventListener('mousedown', startManualIconMove);
+    }
+    // open handlers
+    icon.addEventListener('dblclick', iconDblClick, {passive:true});
+    icon.addEventListener('click', iconSingleClick, {passive:true});
+    // touch tap to open
+    if(isTouch){
+      let tx=0, ty=0;
+      icon.addEventListener('touchstart', (e)=>{ const t=e.changedTouches[0]; tx=t.clientX; ty=t.clientY; }, {passive:true});
+      icon.addEventListener('touchend', (e)=>{
+        const t=e.changedTouches[0];
+        const moved = Math.hypot(t.clientX-tx, t.clientY-ty) > 10;
+        if(!moved){ const action = icon.getAttribute('data-action'); dispatchIconAction(action); }
+      }, {passive:true});
+    }
     // right click per icon
     icon.addEventListener('contextmenu', e => {
       e.preventDefault();
       showIconContextMenu(e.currentTarget, e.pageX, e.pageY);
     });
-    // allow manual reposition by click+drag (desktop reflow saved)
-    icon.addEventListener('mousedown', startManualIconMove);
     // focusable for keyboard
     icon.setAttribute('tabindex','0');
     icon.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter'){ const action = icon.getAttribute('data-action'); dispatchIconAction(action); }
       if(e.key==='F2'){ beginInlineRename(icon); }
       if(e.key==='Delete'){ moveIconToRecycle(icon.getAttribute('data-id')); }
     });
@@ -167,6 +197,14 @@ function attachDesktopIconEvents(){
     e.preventDefault();
     showContextMenu(e.pageX, e.pageY);
   });
+  // robust single-click open via delegation (works across devices)
+  DESKTOP.addEventListener('click', (e)=>{
+    const icon = e.target && e.target.closest && e.target.closest('.icon');
+    if(!icon) return;
+    if(manualMove && manualMove.started) return; // ignore if dragging
+    const action = icon.getAttribute('data-action');
+    if(action) dispatchIconAction(action);
+  }, {passive:true});
 }
 
 /* drag handlers */
@@ -182,7 +220,7 @@ function iconDragEnd(e){
 }
 
 /* manual reposition (click & move) */
-let manualMove = {el:null, startX:0, startY:0, offsetX:0, offsetY:0};
+let manualMove = {el:null, startX:0, startY:0, offsetX:0, offsetY:0, started:false};
 function startManualIconMove(e){
   const el = e.currentTarget;
   // only left mouse, not if double-click
@@ -193,23 +231,35 @@ function startManualIconMove(e){
   const rect = el.getBoundingClientRect();
   manualMove.offsetX = e.clientX - rect.left;
   manualMove.offsetY = e.clientY - rect.top;
-  el.style.position = 'absolute';
-  el.style.left = (rect.left) + 'px';
-  el.style.top = (rect.top) + 'px';
-  el.style.zIndex = ++zIndex;
+  manualMove.started = false; // will switch to true once user moves past threshold
   document.addEventListener('mousemove', manualMoveHandler);
   document.addEventListener('mouseup', manualMoveEnd);
 }
 function manualMoveHandler(e){
   if(!manualMove.el) return;
-  manualMove.el.style.left = (e.clientX - manualMove.offsetX) + 'px';
-  manualMove.el.style.top  = (e.clientY - manualMove.offsetY) + 'px';
+  const dx = Math.abs(e.clientX - manualMove.startX);
+  const dy = Math.abs(e.clientY - manualMove.startY);
+  // only start moving after a small threshold to avoid interfering with click
+  if(!manualMove.started && (dx > 4 || dy > 4)){
+    const rect = manualMove.el.getBoundingClientRect();
+    manualMove.el.style.position = 'absolute';
+    manualMove.el.style.left = rect.left + 'px';
+    manualMove.el.style.top = rect.top + 'px';
+    manualMove.el.style.zIndex = ++zIndex;
+    manualMove.started = true;
+  }
+  if(manualMove.started){
+    manualMove.el.style.left = (e.clientX - manualMove.offsetX) + 'px';
+    manualMove.el.style.top  = (e.clientY - manualMove.offsetY) + 'px';
+  }
 }
 function manualMoveEnd(){
   if(!manualMove.el) return;
   // snap back to grid: append to desktop to reflow or save absolute pos
   // we'll save positions in localStorage (simple)
-  saveIconPositions();
+  if(manualMove.started){
+    saveIconPositions();
+  }
   manualMove.el = null;
   document.removeEventListener('mousemove', manualMoveHandler);
   document.removeEventListener('mouseup', manualMoveEnd);
@@ -335,8 +385,10 @@ function iconDblClick(e){
   dispatchIconAction(action);
 }
 function iconSingleClick(e){
+  // prevent treating mousedown drag threshold as a click-open
+  if(manualMove && manualMove.started) return;
   const action = e.currentTarget.getAttribute('data-action');
-  setTimeout(()=> dispatchIconAction(action), CLICK_DELAY_MS);
+  dispatchIconAction(action);
 }
 function dispatchIconAction(action){
   switch(action){
@@ -347,6 +399,9 @@ function dispatchIconAction(action){
     case 'openRecycleBin': openRecycleBin(); break;
     case 'openNotepad': openNotepad(); break;
     case 'openReadme': openReadme(); break;
+    case 'openPaintApp': openPaintApp(); break;
+    case 'openCalculator': openCalculator(); break;
+    case 'openMinesweeper': openMinesweeper(); break;
     default: console.log('unknown action', action);
   }
 }
@@ -706,11 +761,17 @@ function openMyApps(){
   const html = `
     <h4>Projects</h4>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
-      <div style="width:140px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Project A','<div><b>Project A</b><p>Demo & links</p></div>',{width:420,height:220})">
-        <img src="https://icons.iconarchive.com/icons/paomedia/small-n-flat/64/app-icon.png" style="width:48px"><div>Project A</div>
+      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Retro OS Portfolio','<div><b>Retro OS Portfolio</b><p>This desktop-style portfolio. Explore icons, apps, and themes.</p><p><button onclick=\\\"openMyComputer()\\\">Open My Computer</button></p></div>',{width:520,height:260})">
+        <img src="assets/icons/mycomputer.png" style="width:48px"><div>Retro OS Portfolio</div>
       </div>
-      <div style="width:140px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Project B','<div><b>Project B</b><p>Demo & links</p></div>',{width:420,height:220})">
-        <img src="https://icons.iconarchive.com/icons/paomedia/small-n-flat/64/app-icon.png" style="width:48px"><div>Project B</div>
+      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Minesweeper','<div><b>Minesweeper</b><p>Classic logic game.</p><p><button onclick=\\\"openMinesweeper()\\\">Play</button></p></div>',{width:420,height:220})">
+        <img src="assets/icons/minesweeper.png" style="width:48px"><div>Minesweeper</div>
+      </div>
+      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Paint','<div><b>Paint</b><p>Brush, eraser, palette, undo, and save.</p><p><button onclick=\\\"openPaintApp()\\\">Open Paint</button></p></div>',{width:420,height:240})">
+        <img src="assets/icons/paint.png" style="width:48px"><div>Paint</div>
+      </div>
+      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Calculator','<div><b>Calculator</b><p>Classic 4-op calculator.</p><p><button onclick=\\\"openCalculator()\\\">Open Calculator</button></p></div>',{width:420,height:220})">
+        <img src="assets/icons/calculator.png" style="width:48px"><div>Calculator</div>
       </div>
     </div>
     <hr style="margin:10px 0">
@@ -967,7 +1028,10 @@ function openMinesweeper(){
 
 /* Notepad */
 function openNotepad(){
-  const saved = localStorage.getItem(NOTEPAD_KEY) || '';
+  let saved = localStorage.getItem(NOTEPAD_KEY) || '';
+  if(!saved){
+    saved = `Hi, I am Abiram\\n\\nWelcome to my retro OS portfolio.\\n- Open My Computer to explore folders\\n- Try Minesweeper, Paint, and Calculator\\n- Right-click the desktop for options`;
+  }
   const html = `
     <div style="display:flex;flex-direction:column;height:100%">
       <textarea id="notepad-ta" style="flex:1;width:100%;height:100%;font-family:'Courier New',monospace;font-size:14px">${escapeHtml(saved)}</textarea>
@@ -993,10 +1057,18 @@ function openReadme(){
   const html = `
     <h3>ReadMe.txt</h3>
     <pre>
-Welcome to my Retro OS portfolio.
-- Right-click desktop for options
-- Use Start to open apps
-- Drag icons and windows
+Retro OS Portfolio — Abiram
+
+This is a vintage Windows-style desktop that showcases my work:
+- My Computer → folders for About/Projects/Media/Downloads
+- My Apps → open app demos like Minesweeper, Paint, Calculator
+- Recycle Bin → scrapped/unfinished/fun experiments
+- Notepad.txt → personal intro
+
+Tips:
+- Double-click or single-click icons to open
+- Drag windows; use the taskbar to restore/minimize
+- Control Panel → theme, wallpaper, CRT effect
     </pre>
   `;
   createWindow('ReadMe.txt', html, {width:520,height:320});

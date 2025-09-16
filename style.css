@@ -112,7 +112,10 @@
   
   /* small-screen behavior */
   @media (max-width:720px){
-    .desktop{grid-template-columns:repeat(auto-fill,64px);padding:10px}
+    .desktop{grid-template-columns:repeat(auto-fill,64px);padding:10px;gap:10px}
+    .icon{width:64px;height:80px}
+    .icon img{width:40px;height:40px}
+    .icon span{font-size:11px}
     .taskbar{height:52px}
     .start-menu{bottom:60px;left:8px;width:180px}
     /* windows open fullscreen */
