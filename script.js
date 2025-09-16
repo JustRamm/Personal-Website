@@ -67,6 +67,8 @@ let currentTrack = 0;
 let audio = new Audio(PLAYLIST[0].src);
 let isPlaying = false;
 
+const CLICK_DELAY_MS = 0;
+
 /* boot */
 document.addEventListener('DOMContentLoaded', () => {
   initBoot();
@@ -80,9 +82,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // attempt restore of windows after refresh (best-effort)
   setTimeout(restoreWindowPositions, 100);
 });
-// Fallback: ensure boot screen is removed even if something delays init
-window.addEventListener('load', ()=> { try{ forceShowDesktop(); playSound('startup'); }catch{} });
-setTimeout(()=>{ try{ forceShowDesktop(); }catch{} }, 6000);
+// Ensure desktop shows after full boot duration and play startup sound
+window.addEventListener('load', ()=> { try{ setTimeout(()=>playSound('startup'), 0); }catch{} });
+setTimeout(()=>{ try{ forceShowDesktop(); }catch{} }, BOOT_MS + 500);
 
 function forceShowDesktop(){
   if(BOOT){ BOOT.style.display='none'; }
@@ -92,6 +94,7 @@ function forceShowDesktop(){
 
 /* Boot sequence */
 function initBoot(){
+  // ensure startup sound plays at boot start
   playSound('startup');
   setTimeout(()=> {
     BOOT.style.transition = 'opacity .5s';
@@ -122,8 +125,10 @@ function attachDesktopIconEvents(){
     // make draggable
     icon.addEventListener('dragstart', iconDragStart);
     icon.addEventListener('dragend', iconDragEnd);
-    // double click to open
+    // double click to open (desktop-like)
     icon.addEventListener('dblclick', iconDblClick);
+    // single click also opens (requested behavior)
+    icon.addEventListener('click', iconSingleClick);
     // right click per icon
     icon.addEventListener('contextmenu', e => {
       e.preventDefault();
@@ -329,6 +334,10 @@ function iconDblClick(e){
   const action = e.currentTarget.getAttribute('data-action');
   dispatchIconAction(action);
 }
+function iconSingleClick(e){
+  const action = e.currentTarget.getAttribute('data-action');
+  setTimeout(()=> dispatchIconAction(action), CLICK_DELAY_MS);
+}
 function dispatchIconAction(action){
   switch(action){
     case 'openMyComputer': openMyComputer(); break;
@@ -454,9 +463,9 @@ function addToTaskbar(win, title){
       if(getComputedStyle(win).display !== 'none'){
         win.style.display = 'none';
         btn.classList.remove('active');
-      } else {
+    } else {
         win.style.display = 'flex';
-        win.style.zIndex = ++zIndex;
+      win.style.zIndex = ++zIndex;
         btn.classList.add('active');
       }
     }
@@ -485,7 +494,7 @@ function wireWindowControls(win, title){
     saveWindowPositions();
   };
   minBtn.onclick = () => {
-    win.style.display = 'none';
+    setTimeout(()=>{ win.style.display = 'none'; }, CLICK_DELAY_MS);
     playSound('minimize');
     if(win._meta && win._meta.taskBtn) win._meta.taskBtn.classList.remove('active');
   };
