@@ -143,8 +143,8 @@ function attachDesktopIconEvents(){
   DESKTOP.querySelectorAll('.icon').forEach(icon=>{
     // Desktop drag only on non-touch devices
     if(!isTouch){
-      icon.addEventListener('dragstart', iconDragStart);
-      icon.addEventListener('dragend', iconDragEnd);
+    icon.addEventListener('dragstart', iconDragStart);
+    icon.addEventListener('dragend', iconDragEnd);
       icon.addEventListener('mousedown', startManualIconMove);
     }
     // open handlers
@@ -249,8 +249,8 @@ function manualMoveHandler(e){
     manualMove.started = true;
   }
   if(manualMove.started){
-    manualMove.el.style.left = (e.clientX - manualMove.offsetX) + 'px';
-    manualMove.el.style.top  = (e.clientY - manualMove.offsetY) + 'px';
+  manualMove.el.style.left = (e.clientX - manualMove.offsetX) + 'px';
+  manualMove.el.style.top  = (e.clientY - manualMove.offsetY) + 'px';
   }
 }
 function manualMoveEnd(){
@@ -258,7 +258,7 @@ function manualMoveEnd(){
   // snap back to grid: append to desktop to reflow or save absolute pos
   // we'll save positions in localStorage (simple)
   if(manualMove.started){
-    saveIconPositions();
+  saveIconPositions();
   }
   manualMove.el = null;
   document.removeEventListener('mousemove', manualMoveHandler);
