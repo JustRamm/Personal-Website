@@ -37,7 +37,7 @@
   .boot-screen{cursor:wait}
   
   /* DESKTOP grid */
-  .desktop{position:absolute;inset:0;display:grid;grid-template-columns:repeat(auto-fill,84px);grid-auto-rows:96px;gap:var(--desktop-gap);padding:16px;align-content:start;justify-content:start;justify-items:start;text-align:left;z-index:1}
+  .desktop{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2, 84px);grid-auto-flow:row;grid-auto-rows:96px;gap:var(--desktop-gap);padding:16px;align-content:start;justify-content:start;z-index:1}
   .desktop .select-rect{position:absolute;border:1px dashed #000;background:rgba(0,120,215,.2);pointer-events:none;z-index:5}
   
   /* ICON style */
@@ -123,3 +123,112 @@
   }
   
   /* THEMES override in script (class on body) */
+
+/* My Apps Window */
+.my-apps-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #c0c0c0;
+}
+
+.my-apps-toolbar {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-bottom: 1px solid #888;
+  border-top: 1px solid #fff;
+}
+
+.my-apps-toolbar-group {
+  display: flex;
+  gap: 4px;
+}
+
+.my-apps-toolbar button {
+  border: 2px outset #fff;
+  background: #c0c0c0;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.my-apps-toolbar button:active {
+  border-style: inset;
+}
+
+.my-apps-content {
+  flex: 1;
+  padding: 10px;
+  overflow-y: auto;
+  background: #fff;
+  border: 2px inset #fff;
+  margin: 4px;
+}
+
+.my-apps-group {
+  margin-bottom: 16px;
+}
+
+.my-apps-group h4 {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.my-apps-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.my-apps-content[data-view="icons"] .my-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.my-apps-content[data-view="list"] .my-apps-grid,
+.my-apps-content[data-view="details"] .my-apps-grid {
+  grid-template-columns: 1fr;
+}
+
+.app-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding: 4px;
+  cursor: pointer;
+  width: 80px;
+  height: 80px;
+}
+
+.app-icon:hover {
+  background: #000080;
+  color: #fff;
+}
+
+.app-icon img {
+  width: 32px;
+  height: 32px;
+}
+
+.app-icon span {
+  font-size: 12px;
+}
+
+.my-apps-content[data-view="list"] .app-icon,
+.my-apps-content[data-view="details"] .app-icon {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+}
+
+.my-apps-statusbar {
+  padding: 2px 4px;
+  border-top: 1px solid #888;
+  font-size: 12px;
+  text-align: left;
+  border-bottom: 1px solid #fff;
+}

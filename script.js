@@ -11,7 +11,7 @@
    - music player controls
 */
 
-const BOOT_MS = 17000;           // boot duration (17s)
+const BOOT_MS = 10000;           // boot duration (10s)
 let zIndex = 300;
 const TASKBAR = document.getElementById('taskbar');
 const DESKTOP = document.getElementById('desktop');
@@ -52,7 +52,7 @@ function playSound(name){
     if(localStorage.getItem(SOUND_TOGGLE_KEY) !== '1') return;
     const src = SOUNDS[name];
     if(!src) return;
-    const a = new Audio(src);
+    const a = new Audio(src + '?v=' + Date.now()); // cache bust
     a.volume = 0.8;
     a.play().catch(()=>{});
   }catch(e){}
@@ -74,7 +74,7 @@ let currentTrack = 0;
 let audio = new Audio(PLAYLIST[0].src);
 let isPlaying = false;
 
-const CLICK_DELAY_MS = 0;
+const CLICK_DELAY_MS = 2000; // User-requested 2-second delay for actions
 
 /* boot */
 document.addEventListener('DOMContentLoaded', () => {
@@ -127,11 +127,23 @@ function initBoot(){
 function shutdown(){
   // hide desktop and show shutdown screen
   const overlay = document.createElement('div');
-  overlay.style.position='fixed';overlay.style.inset=0;overlay.style.background='#000';overlay.style.color='#fff';overlay.style.display='flex';overlay.style.alignItems='center';overlay.style.justifyContent='center';overlay.style.zIndex=99999;
-  overlay.innerHTML = '<div><h2>Shutting down Retro OS...</h2></div>';
+  overlay.style.position='fixed';
+  overlay.style.inset=0;
+  overlay.style.background='#000';
+  overlay.style.color='#fff';
+  overlay.style.display='flex';
+  overlay.style.alignItems='center';
+  overlay.style.justifyContent='center';
+  overlay.style.zIndex=99999;
+  overlay.innerHTML = '<div><h2>It is now safe to turn off your computer.</h2></div>';
+  
+  // Hide everything else
+  document.getElementById('desktop').hidden = true;
+  document.getElementById('taskbar').hidden = true;
+  document.querySelectorAll('.window').forEach(win => win.hidden = true);
+
   document.body.appendChild(overlay);
   playSound('shutdown');
-  setTimeout(()=> location.reload(), 1200);
 }
 
 /* -------------------------
@@ -148,9 +160,8 @@ function attachDesktopIconEvents(){
       icon.addEventListener('mousedown', startManualIconMove);
     }
     // open handlers
-    icon.addEventListener('dblclick', iconDblClick, {passive:true});
-    icon.addEventListener('click', iconSingleClick, {passive:true});
-    // touch tap to open
+    icon.addEventListener('click', iconSingleClickHandler);
+    icon.addEventListener('dblclick', iconDblClickHandler);
     if(isTouch){
       let tx=0, ty=0;
       icon.addEventListener('touchstart', (e)=>{ const t=e.changedTouches[0]; tx=t.clientX; ty=t.clientY; }, {passive:true});
@@ -163,6 +174,7 @@ function attachDesktopIconEvents(){
     // right click per icon
     icon.addEventListener('contextmenu', e => {
       e.preventDefault();
+      e.stopPropagation();
       showIconContextMenu(e.currentTarget, e.pageX, e.pageY);
     });
     // focusable for keyboard
@@ -197,14 +209,7 @@ function attachDesktopIconEvents(){
     e.preventDefault();
     showContextMenu(e.pageX, e.pageY);
   });
-  // robust single-click open via delegation (works across devices)
-  DESKTOP.addEventListener('click', (e)=>{
-    const icon = e.target && e.target.closest && e.target.closest('.icon');
-    if(!icon) return;
-    if(manualMove && manualMove.started) return; // ignore if dragging
-    const action = icon.getAttribute('data-action');
-    if(action) dispatchIconAction(action);
-  }, {passive:true});
+
 }
 
 /* drag handlers */
@@ -380,15 +385,18 @@ function desktopSelectEnd(){
 /* -------------------------
    Icon actions
    ------------------------- */
-function iconDblClick(e){
-  const action = e.currentTarget.getAttribute('data-action');
-  dispatchIconAction(action);
+function iconSingleClickHandler(e) {
+    const icon = e.currentTarget;
+    // Single click: select icon
+    document.querySelectorAll('.icon.selected').forEach(selectedIcon => selectedIcon.classList.remove('selected'));
+    icon.classList.add('selected');
 }
-function iconSingleClick(e){
-  // prevent treating mousedown drag threshold as a click-open
-  if(manualMove && manualMove.started) return;
-  const action = e.currentTarget.getAttribute('data-action');
-  dispatchIconAction(action);
+
+function iconDblClickHandler(e) {
+    const icon = e.currentTarget;
+    // Double click: open icon
+    const action = icon.getAttribute('data-action');
+    setTimeout(()=> dispatchIconAction(action), CLICK_DELAY_MS);
 }
 function dispatchIconAction(action){
   switch(action){
@@ -759,42 +767,53 @@ function openAudioFolder(){
 /* My Apps */
 function openMyApps(){
   const html = `
-    <h4>Projects</h4>
-    <div style="display:flex;gap:12px;flex-wrap:wrap">
-      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Retro OS Portfolio','<div><b>Retro OS Portfolio</b><p>This desktop-style portfolio. Explore icons, apps, and themes.</p><p><button onclick=\\\"openMyComputer()\\\">Open My Computer</button></p></div>',{width:520,height:260})">
-        <img src="assets/icons/mycomputer.png" style="width:48px"><div>Retro OS Portfolio</div>
+    <div class="my-apps-container">
+      <div class="my-apps-toolbar">
+        <div class="my-apps-toolbar-group">
+          <button onclick="changeAppView('icons')">Large Icons</button>
+          <button onclick="changeAppView('list')">List</button>
+          <button onclick="changeAppView('details')">Details</button>
+        </div>
       </div>
-      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Minesweeper','<div><b>Minesweeper</b><p>Classic logic game.</p><p><button onclick=\\\"openMinesweeper()\\\">Play</button></p></div>',{width:420,height:220})">
-        <img src="assets/icons/minesweeper.png" style="width:48px"><div>Minesweeper</div>
+      <div class="my-apps-content" data-view="icons">
+        <div class="my-apps-grid">
+          <div class="app-icon" onclick="openPaintApp()">
+            <img src="retro-os-portfolio/assets/icons/paint.png"><span>Paint</span>
+          </div>
+          <div class="app-icon" onclick="openCalculator()">
+            <img src="retro-os-portfolio/assets/icons/calculator.png"><span>Calculator</span>
+          </div>
+          <div class="app-icon" onclick="openMinesweeper()">
+            <img src="retro-os-portfolio/assets/icons/minesweeper.png"><span>Minesweeper</span>
+          </div>
+          <div class="app-icon" onclick="window.open('https://wa.me/919061892761','_blank')">
+            <img src="assets/icons/social/whatsapp.png"><span>WhatsApp</span>
+          </div>
+          <div class="app-icon" onclick="window.open('mailto:abirambijoy@gmail.com')">
+            <img src="assets/icons/social/email.png"><span>Email</span>
+          </div>
+          <div class="app-icon" onclick="window.open('https://www.instagram.com/iiim.ram?igsh=MTFkeHV4emI3ZDBhdw==','_blank')">
+            <img src="assets/icons/social/instagram.png"><span>Instagram</span>
+          </div>
+          <div class="app-icon" onclick="window.open('https://github.com/JustRamm','_blank')">
+            <img src="assets/icons/social/github.png"><span>GitHub</span>
+          </div>
+          <div class="app-icon" onclick="window.open('https://www.linkedin.com/in/abiram-t-bijoy?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=android_app','_blank')">
+            <img src="assets/icons/social/linkedin.png"><span>LinkedIn</span>
+          </div>
+        </div>
       </div>
-      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Paint','<div><b>Paint</b><p>Brush, eraser, palette, undo, and save.</p><p><button onclick=\\\"openPaintApp()\\\">Open Paint</button></p></div>',{width:420,height:240})">
-        <img src="assets/icons/paint.png" style="width:48px"><div>Paint</div>
-      </div>
-      <div style="width:160px;border:1px solid #ccc;padding:8px;cursor:pointer" onclick="createWindow('Calculator','<div><b>Calculator</b><p>Classic 4-op calculator.</p><p><button onclick=\\\"openCalculator()\\\">Open Calculator</button></p></div>',{width:420,height:220})">
-        <img src="assets/icons/calculator.png" style="width:48px"><div>Calculator</div>
-      </div>
-    </div>
-    <hr style="margin:10px 0">
-    <h4>Social</h4>
-    <div style="display:flex;gap:12px;flex-wrap:wrap">
-      <div style="text-align:center;cursor:pointer" onclick="window.open('https://wa.me/919061892761','_blank')">
-        <img src="assets/icons/social/whatsapp.png"><div>WhatsApp</div>
-      </div>
-      <div style="text-align:center;cursor:pointer" onclick="window.open('mailto:abirambijoy@gmail.com')">
-        <img src="assets/icons/social/email.png"><div>Email</div>
-      </div>
-      <div style="text-align:center;cursor:pointer" onclick="window.open('https://www.instagram.com/iiim.ram?igsh=MTFkeHV4emI3ZDBhdw==','_blank')">
-        <img src="assets/icons/social/instagram.png"><div>Instagram</div>
-      </div>
-      <div style="text-align:center;cursor:pointer" onclick="window.open('https://github.com/JustRamm','_blank')">
-        <img src="assets/icons/social/github.png"><div>GitHub</div>
-      </div>
-      <div style="text-align:center;cursor:pointer" onclick="window.open('https://www.linkedin.com/in/abiram-t-bijoy?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=android_app','_blank')">
-        <img src="assets/icons/social/linkedin.png"><div>LinkedIn</div>
+      <div class="my-apps-statusbar">
+        <span>9 items</span>
       </div>
     </div>
   `;
-  createWindow('My Apps', html, {width:560,height:400});
+  createWindow('My Apps', html, {width:320,height:360});
+}
+
+function changeAppView(view){
+  const content = document.querySelector('.my-apps-content');
+  if(content) content.dataset.view = view;
 }
 
 /* Photos app */
@@ -883,30 +902,55 @@ function paintUndo(){ if(paint.ctx && paint.history.length){ const img = paint.h
 /* Calculator */
 function openCalculator(){
   const html = `
-    <div style="display:grid;grid-template-columns:repeat(4,60px);gap:6px;align-items:center">
-      <input id="calc-display" style="grid-column:span 4;height:36px;text-align:right;padding:6px;border:1px solid #000" value="0" readonly>
-      ${['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+'].map(k=>`<button onclick=\"calcPress('${k}')\">${k}</button>`).join('')}
-      <button style="grid-column:span 2" onclick="calcClear()">C</button>
-      <button style="grid-column:span 2" onclick="calcBack()">⌫</button>
+    <div class="calculator" style="display:grid;grid-template-columns:repeat(4,60px);gap:6px;align-items:center">
+      <input class="calc-display" style="grid-column:span 4;height:36px;text-align:right;padding:6px;border:1px solid #000" value="0" readonly>
+      ${['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+'].map(k=>`<button onclick="calcPress(this, '${k}')">${k}</button>`).join('')}
+      <button style="grid-column:span 2" onclick="calcClear(this)">C</button>
+      <button style="grid-column:span 2" onclick="calcBack(this)">⌫</button>
     </div>
   `;
-  createWindow('Calculator', html, {width:300,height:300});
+  const win = createWindow('Calculator', html, {width:300,height:300});
+  win.dataset.calcExpr = '';
 }
-let calcExpr = '';
-function calcPress(k){
-  const disp = document.getElementById('calc-display');
+
+function calcPress(btn, k){
+  const win = btn.closest('.window');
+  const disp = win.querySelector('.calc-display');
   if(!disp) return;
+
   if(k==='='){
-    try{ disp.value = String(Function('return('+calcExpr+')')()); addRecentDoc('Calculator'); }
+    try{
+      disp.value = String(eval(win.dataset.calcExpr));
+      addRecentDoc('Calculator');
+    }
     catch{ disp.value = 'Error'; playSound('error'); }
-    calcExpr = disp.value;
+    win.dataset.calcExpr = disp.value;
   } else {
-    calcExpr += k;
-    disp.value = calcExpr;
+    if (disp.value === '0' || disp.value === 'Error') {
+        win.dataset.calcExpr = '';
+    } else if (win.dataset.calcExpr === disp.value) { // after eval
+        if (!['+', '-', '*', '/'].includes(k)) {
+            win.dataset.calcExpr = '';
+        }
+    }
+    win.dataset.calcExpr += k;
+    disp.value = win.dataset.calcExpr;
   }
 }
-function calcClear(){ calcExpr=''; const d=document.getElementById('calc-display'); if(d) d.value='0'; }
-function calcBack(){ calcExpr=calcExpr.slice(0,-1); const d=document.getElementById('calc-display'); if(d) d.value=calcExpr||'0'; }
+
+function calcClear(btn){
+  const win = btn.closest('.window');
+  win.dataset.calcExpr='';
+  const d = win.querySelector('.calc-display');
+  if(d) d.value='0';
+}
+
+function calcBack(btn){
+  const win = btn.closest('.window');
+  win.dataset.calcExpr = (win.dataset.calcExpr || '').slice(0,-1);
+  const d = win.querySelector('.calc-display');
+  if(d) d.value = win.dataset.calcExpr || '0';
+}
 
 function loadLocalPhotos(){
   // Strategy 1: try to fetch directory listing (works on many static servers including Python http.server)
@@ -1321,5 +1365,5 @@ function escapeHtml(str){
   return String(str).replace(/[&<>"']/g, s=>({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'
   })[s]);
-}
+} 
 }
